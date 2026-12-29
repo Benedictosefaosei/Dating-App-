@@ -33,7 +33,21 @@ namespace API.Controllers
 
             return user;
         }
+        [HttpPost("login")]
+        public async Task<ActionResult<AppUser>> Login(LoginDto loginDto)
+        {
+            var user = await context.Users.SingleOrDefaultAsync(x => x.Email == loginDto.Email);
+            if (user == null) return Unauthorized("Invalid Email Address");
+            using var hmac = new HMACSHA512(user.PasswordSalt);  // retrieve the user's original salt
+            var computedHash = hmac.ComputeHash(Encoding.UTF8.GetBytes(loginDto.Password)); // hash the password that the user entered during login
 
+            for (var i = 0; i < computedHash.Length; i++)
+            {
+                if (computedHash[i] != user.PasswordHash[i]) return Unauthorized("Invalid Password");
+            }
+
+            return user;
+        }
         private async Task<bool> EmailExists(String email)
         {
             return await context.Users.AnyAsync(x => x.Email.ToLower() == email.ToLower());
